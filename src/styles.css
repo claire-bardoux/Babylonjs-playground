@@ -1,0 +1,48 @@
+:root {
+  color-scheme: dark;
+  color: #edf4ff;
+  background: #101725;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 62rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 5vw, 3rem);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 5vw, 2.75rem);
+  letter-spacing: -0.035em;
+}
+
+p {
+  margin: 0.75rem 0 1.5rem;
+  color: #bbc8dd;
+}
+
+canvas {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(16rem, 65dvh, 36rem);
+  border: 1px solid #35445c;
+  border-radius: 0.75rem;
+  background: #0f1726;
+  touch-action: none;
+}
+
+canvas:focus-visible {
+  outline: 2px solid #52dcc3;
+  outline-offset: 3px;
+}
+
+.error {
+  margin-top: 1rem;
+  color: #ffb7b7;
+}
