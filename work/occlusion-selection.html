@@ -1,0 +1,50 @@
+<div id="selection-occlusion-demo">
+  <style>
+    #selection-occlusion-demo { display: grid; justify-items: start; gap: calc(var(--font-size-base) * .5); }
+    #selection-occlusion-demo svg { width: min(100%, 300px); height: 148px; }
+    #selection-occlusion-demo .object { fill: var(--muted); }
+    #selection-occlusion-demo .wall { fill: var(--card); stroke: var(--muted-foreground); }
+    #selection-occlusion-demo .outline { fill: none; stroke: var(--orange); stroke-width: 4; }
+    #selection-occlusion-demo text { fill: var(--foreground); font-size: inherit; }
+  </style>
+  <label class="form-label">Contour derrière l’obstacle
+    <select class="form-control">
+      <option value="0">Masqué</option>
+      <option value="0.35">Atténué</option>
+      <option value="1">Visible</option>
+    </select>
+  </label>
+  <svg role="img" aria-labelledby="selection-occlusion-title">
+    <title id="selection-occlusion-title">Un obstacle masque une partie de l’objet sélectionné</title>
+    <rect class="object" x="16" y="23" width="168" height="84" />
+    <rect class="outline" x="16" y="23" width="168" height="84" />
+    <text x="33" y="70">Objet</text>
+    <rect class="wall" x="120" y="9" width="138" height="112" rx="2" />
+    <path class="outline hidden-edge" d="M120 23 H184 V107 H120" opacity="0" />
+    <text x="221" y="70" text-anchor="middle">Obstacle</text>
+  </svg>
+  <script>
+    (() => {
+      const demo = document.getElementById('selection-occlusion-demo');
+      const mode = demo.querySelector('select');
+      const hiddenEdge = demo.querySelector('.hidden-edge');
+      const title = demo.querySelector('title');
+      const render = () => {
+        hiddenEdge.setAttribute('opacity', mode.value);
+        title.textContent = `Contour derrière l’obstacle : ${mode.selectedOptions[0].textContent.toLowerCase()}.`;
+      };
+      const restore = (state) => {
+        if (['0', '0.35', '1'].includes(state?.modelContent?.occlusion)) {
+          mode.value = state.modelContent.occlusion;
+        }
+        render();
+      };
+      restore(window.openai?.widgetState);
+      window.addEventListener('openai:set_globals', (event) => restore(event.detail?.globals?.widgetState));
+      mode.addEventListener('change', () => {
+        render();
+        window.openai?.setWidgetState?.({ modelContent: { occlusion: mode.value } }).catch(() => {});
+      });
+    })();
+  </script>
+</div>
