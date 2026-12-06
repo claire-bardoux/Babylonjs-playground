@@ -5,6 +5,7 @@
 /tmp
 /out-tsc
 /bazel-out
+/public/maison-jardin-interieur-2go.glb
 
 # Node
 /node_modules

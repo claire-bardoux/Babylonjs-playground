@@ -7,31 +7,107 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Engine } from '@babylonjs/core/Engines/engine';
-import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import { Scene } from '@babylonjs/core/scene';
+import { SceneViewer, type PlacementFeedback } from './scene-viewer';
+import type { PlacementState } from './scene-placement';
+
+const placementMessages = {
+  clear: { icon: '✓', text: 'Aucune collision' },
+  collision: { icon: '✕', text: 'Collision avec un objet' },
+  unsupported: { icon: '⚠︎', text: 'Appui insuffisant sous l’objet' },
+  'collision-unsupported': { icon: '✕', text: 'Collision et appui insuffisant sous l’objet' },
+} satisfies Record<PlacementFeedback, { icon: string; text: string }>;
 
 @Component({
   selector: 'app-root',
   template: `
-    <main>
+    <main (keydown.escape)="cancelPlacement()">
       <h1>Babylon.js Playground</h1>
       <p id="controls">
-        Fais glisser la scène pour tourner. Utilise la molette ou pince l’écran pour zoomer.
+        Clique ou touche un objet pour le sélectionner. Clique ou touche le fond pour le
+        désélectionner. Fais glisser la scène pour tourner. Utilise la molette ou pince l’écran pour
+        zoomer.
       </p>
-      <canvas
-        #canvas
-        tabindex="0"
-        aria-label="Scène 3D avec un cube animé"
-        aria-describedby="controls"
-      >
-        Ton navigateur ne prend pas en charge le canvas.
-      </canvas>
+      <div class="scene-import">
+        <label for="scene-file">Importer une scène (.glb)</label>
+        <input
+          #sceneFile
+          id="scene-file"
+          type="file"
+          accept=".glb"
+          [disabled]="!sceneReady() || loading()"
+          (change)="importScene(sceneFile)"
+        />
+        <p class="import-status" role="status">
+          @if (loading()) {
+            Chargement de la scène…
+          } @else if (sceneName()) {
+            Scène affichée : {{ sceneName() }}
+          }
+        </p>
+      </div>
+      <div class="scene-tools">
+        <button
+          type="button"
+          [disabled]="!sceneReady()"
+          [attr.aria-pressed]="moveEnabled()"
+          (click)="toggleMove()"
+        >
+          Déplacer
+        </button>
+        @if (moveEnabled()) {
+          <button type="button" [disabled]="!placement().placing" (click)="adjustHeight(1)">
+            Monter
+          </button>
+          <button type="button" [disabled]="!placement().placing" (click)="adjustHeight(-1)">
+            Descendre
+          </button>
+          <button type="button" [disabled]="!placement().placing" (click)="snapToSupport()">
+            Recaler sur un appui
+          </button>
+          @if (placement().placing && placement().levels.length > 1) {
+            <label>
+              Niveau
+              <select #level (change)="setPlacementLevel(level.value)">
+                <option value="" [selected]="placement().levelId === undefined" disabled>
+                  Choisir
+                </option>
+                @for (item of placement().levels; track item.id) {
+                  <option [value]="item.id" [selected]="placement().levelId === item.id">
+                    {{ item.name }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+        }
+      </div>
+      @if (moveEnabled()) {
+        <p id="move-controls">
+          Clique ou touche pour prendre, puis pour poser. Maj + molette règle la hauteur. Échap
+          ramène l’objet à son point de départ.
+        </p>
+      }
+      <div class="scene-viewport">
+        <canvas
+          #canvas
+          tabindex="0"
+          aria-label="Scène 3D"
+          [attr.aria-describedby]="moveEnabled() ? 'controls move-controls' : 'controls'"
+        >
+          Ton navigateur ne prend pas en charge le canvas.
+        </canvas>
+        <div role="status" aria-atomic="true">
+          @let feedback = placementFeedback();
+          @if (placement().placing || feedback !== 'clear') {
+            <div class="placement-status" [attr.data-feedback]="feedback">
+              <span class="placement-status-icon" aria-hidden="true">
+                {{ placementMessages[feedback].icon }}
+              </span>
+              <span>{{ placementMessages[feedback].text }}</span>
+            </div>
+          }
+        </div>
+      </div>
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
       }
@@ -41,60 +117,95 @@ import { Scene } from '@babylonjs/core/scene';
 export class App {
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly destroyRef = inject(DestroyRef);
+  private viewer?: SceneViewer;
   protected readonly error = signal('');
+  protected readonly sceneReady = signal(false);
+  protected readonly loading = signal(false);
+  protected readonly sceneName = signal('');
+  protected readonly moveEnabled = signal(false);
+  protected readonly placement = signal<PlacementState>({ placing: false, levels: [] });
+  protected readonly placementFeedback = signal<PlacementFeedback>('clear');
+  protected readonly placementMessages = placementMessages;
 
   constructor() {
-    afterNextRender(() => this.createScene(this.canvas().nativeElement));
+    afterNextRender(() => {
+      try {
+        this.viewer = new SceneViewer(
+          this.canvas().nativeElement,
+          (state) => {
+            if (!this.destroyRef.destroyed) {
+              this.placement.set(state);
+            }
+          },
+          (feedback) => this.placementFeedback.set(feedback),
+        );
+        this.destroyRef.onDestroy(() => this.viewer?.dispose());
+        this.sceneReady.set(true);
+      } catch (error) {
+        this.error.set('Impossible d’afficher la scène 3D. Vérifie que WebGL est disponible.');
+        console.error(error);
+      }
+    });
   }
 
-  private createScene(canvas: HTMLCanvasElement): void {
-    let engine: Engine;
+  protected toggleMove(): void {
+    const enabled = !this.moveEnabled();
+    this.moveEnabled.set(enabled);
+    this.viewer?.setMoveEnabled(enabled);
+  }
 
-    try {
-      engine = new Engine(canvas, true, undefined, true);
-    } catch (error) {
-      this.error.set('Impossible d’afficher la scène 3D. Vérifie que WebGL est disponible.');
-      console.error(error);
+  protected adjustHeight(direction: number): void {
+    this.viewer?.adjustHeight(direction);
+  }
+
+  protected snapToSupport(): void {
+    this.viewer?.snapToSupport();
+  }
+
+  protected setPlacementLevel(id: string): void {
+    this.viewer?.setPlacementLevel(Number(id));
+  }
+
+  protected cancelPlacement(): void {
+    this.viewer?.cancelPlacement();
+  }
+
+  protected async importScene(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+
+    if (!file || !this.viewer || this.loading()) {
       return;
     }
 
-    const scene = new Scene(engine);
-    scene.clearColor = new Color4(0.06, 0.09, 0.15, 1);
+    if (!file.name.toLowerCase().endsWith('.glb')) {
+      this.error.set('Choisis un fichier au format .glb.');
+      return;
+    }
 
-    const camera = new ArcRotateCamera(
-      'camera',
-      -Math.PI / 3,
-      Math.PI / 3,
-      5,
-      Vector3.Zero(),
-      scene,
-    );
-    camera.lowerRadiusLimit = 2.5;
-    camera.upperRadiusLimit = 20;
-    camera.attachControl(canvas, true);
+    this.error.set('');
+    this.loading.set(true);
 
-    const light = new HemisphericLight('light', new Vector3(1, 2, -1), scene);
-    light.intensity = 0.9;
+    try {
+      const imported = await this.viewer.importGlb(file);
+      if (this.destroyRef.destroyed) {
+        return;
+      }
 
-    const cube = CreateBox('cube', { size: 1.65 }, scene);
-    const material = new StandardMaterial('cube-material', scene);
-    material.diffuseColor = Color3.FromHexString('#52DCC3');
-    cube.material = material;
-    cube.rotation.x = 0.3;
-
-     const resizeObserver = new ResizeObserver(() => engine.resize());
-    resizeObserver.observe(canvas);
-    this.destroyRef.onDestroy(() => {
-      resizeObserver.disconnect();
-      engine.stopRenderLoop();
-      scene.dispose();
-      engine.dispose();
-    });
-
-
-    engine.runRenderLoop(() => {
-      cube.rotation.y += engine.getDeltaTime() * 0.00000001;
-      scene.render();
-    });
+      if (imported) {
+        this.sceneName.set(file.name);
+      } else {
+        this.error.set('Ce fichier ne contient aucun maillage à afficher.');
+      }
+    } catch (error) {
+      if (!this.destroyRef.destroyed) {
+        this.error.set('Impossible d’importer ce fichier .glb.');
+        console.error(error);
+      }
+    } finally {
+      if (!this.destroyRef.destroyed) {
+        this.loading.set(false);
+      }
+    }
   }
 }

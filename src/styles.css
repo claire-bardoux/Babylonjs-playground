@@ -26,6 +26,91 @@ p {
   color: #bbc8dd;
 }
 
+.scene-import {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.scene-import label {
+  font-weight: 600;
+}
+
+.scene-import input {
+  max-width: 100%;
+  font: inherit;
+}
+
+.import-status {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.scene-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.scene-tools :is(button, select) {
+  border: 1px solid #536480;
+  border-radius: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  background: #1d2b41;
+  color: inherit;
+  font: inherit;
+}
+
+.scene-tools button[aria-pressed='true'] {
+  border-color: #52dcc3;
+  color: #52dcc3;
+}
+
+.scene-tools button:disabled {
+  opacity: 0.5;
+}
+
+#move-controls {
+  margin: 0 0 0.75rem;
+}
+
+.scene-viewport {
+  position: relative;
+}
+
+.placement-status {
+  --status-accent: #42e887;
+  position: absolute;
+  inset: 0.75rem auto auto 0.75rem;
+  box-sizing: border-box;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  max-inline-size: calc(100% - 1.5rem);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--status-accent);
+  border-radius: 0.5rem;
+  color: #fff;
+  background: #101725;
+  font-size: 0.9rem;
+  font-weight: 650;
+  pointer-events: none;
+}
+
+.placement-status-icon {
+  color: var(--status-accent);
+}
+
+.placement-status[data-feedback='unsupported'] {
+  --status-accent: #ffd166;
+}
+
+.placement-status:is([data-feedback='collision'], [data-feedback='collision-unsupported']) {
+  --status-accent: #ff718d;
+}
+
 canvas {
   display: block;
   box-sizing: border-box;
