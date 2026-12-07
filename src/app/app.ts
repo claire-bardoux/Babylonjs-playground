@@ -24,8 +24,8 @@ const placementMessages = {
       <h1>Babylon.js Playground</h1>
       <p id="controls">
         Clique ou touche un objet pour le sélectionner. Clique ou touche le fond pour le
-        désélectionner. Fais glisser la scène pour tourner. Utilise la molette ou pince l’écran pour
-        zoomer.
+        désélectionner. Fais glisser avec le clic gauche ou au toucher pour tourner, et avec le clic
+        droit pour déplacer la vue. Utilise la molette ou pince l’écran pour zoomer.
       </p>
       <div class="scene-import">
         <label for="scene-file">Importer une scène (.glb)</label>
@@ -83,8 +83,9 @@ const placementMessages = {
       </div>
       @if (moveEnabled()) {
         <p id="move-controls">
-          Clique ou touche pour prendre, puis pour poser. Maj + molette règle la hauteur. Échap
-          ramène l’objet à son point de départ.
+          Clique ou touche pour prendre, puis pour poser. Le clic droit permet de déplacer la vue
+          pendant le placement. Maj + molette règle la hauteur. Échap ramène l’objet à son point de
+          départ.
         </p>
       }
       <div class="scene-viewport">

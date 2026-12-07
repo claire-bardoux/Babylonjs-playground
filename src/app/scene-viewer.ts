@@ -11,11 +11,24 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Node } from '@babylonjs/core/node';
 import { Scene } from '@babylonjs/core/scene';
 import '@babylonjs/core/Rendering/edgesRenderer';
-// Register the shaders used by the demo before the first frame to avoid .fx requests.
+// Register WebGL shaders before the demo, selection layers, or GLB loader create effects.
 import '@babylonjs/core/Shaders/default.vertex';
 import '@babylonjs/core/Shaders/default.fragment';
 import '@babylonjs/core/Shaders/line.vertex';
 import '@babylonjs/core/Shaders/line.fragment';
+import '@babylonjs/core/Shaders/color.vertex';
+import '@babylonjs/core/Shaders/color.fragment';
+import '@babylonjs/core/Shaders/boundingBoxRenderer.vertex';
+import '@babylonjs/core/Shaders/boundingBoxRenderer.fragment';
+import '@babylonjs/core/Shaders/depth.vertex';
+import '@babylonjs/core/Shaders/depth.fragment';
+import '@babylonjs/core/Shaders/glowMapMerge.vertex';
+import '@babylonjs/core/Shaders/selection.vertex';
+import '@babylonjs/core/Shaders/selection.fragment';
+import '@babylonjs/core/Shaders/selectionOutline.fragment';
+import '@babylonjs/core/Shaders/postprocess.vertex';
+import '@babylonjs/core/Shaders/rgbdDecode.fragment';
+import { surfaceHeightAt } from './scene-surfaces';
 import { SceneSelection } from './scene-selection';
 import { SceneCollisions } from './scene-collisions';
 import type { SceneObject } from './scene-object';
@@ -61,6 +74,7 @@ export class SceneViewer {
     this.camera.lowerRadiusLimit = 2.5;
     this.camera.upperRadiusLimit = 20;
     this.camera.zoomOnFactor = 1.15;
+    console.log('attaching control');
     this.camera.attachControl(canvas, false);
 
     const light = new HemisphericLight('light', new Vector3(1, 2, -1), this.scene);
@@ -93,8 +107,10 @@ export class SceneViewer {
             this.selection.setPlacing(state.placing);
             const pointers = this.camera.inputs.attached['pointers'];
             if (state.placing) {
+              console.log('detaching control');
               pointers?.detachControl();
             } else {
+              console.log('attaching control to false? ');
               pointers?.attachControl(false);
             }
             placing = state.placing;
@@ -231,6 +247,22 @@ export class SceneViewer {
       assets.addAllToScene();
       this.frameMeshes(meshes);
       this.setObjects(meshes, skinnedNodes);
+      const demoFloor = meshes.find((mesh) => mesh.name === 'Plancher · Démo rayons');
+      if (demoFloor) {
+        const { minimumWorld, maximumWorld } = demoFloor.getBoundingInfo().boundingBox;
+        const centerX = (minimumWorld.x + maximumWorld.x) / 2;
+        const centerZ = (minimumWorld.z + maximumWorld.z) / 2;
+        const startHeight = maximumWorld.y + 1.5;
+        surfaceHeightAt(demoFloor, minimumWorld.x - 0.5, centerZ, startHeight, true);
+        surfaceHeightAt(demoFloor, centerX, centerZ, startHeight, true);
+        surfaceHeightAt(
+          demoFloor,
+          (centerX + maximumWorld.x) / 2 + 0.25,
+          centerZ,
+          startHeight,
+          true,
+        );
+      }
       this.disposeImportedScene();
       this.importedScene = { assets, sourceUrl };
       for (const mesh of this.demoMeshes) {

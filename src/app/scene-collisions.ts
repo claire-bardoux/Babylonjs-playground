@@ -31,6 +31,7 @@ export class SceneCollisions {
     return this.contacts.has(object);
   }
 
+  // Comprendre obligatoirement ça
   update(moved: SceneObject, unsupported: boolean): Set<SceneObject> {
     const movedBounds = getObjectBounds(moved);
     this.bounds.set(moved, movedBounds);
